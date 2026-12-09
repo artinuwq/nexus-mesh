@@ -272,4 +272,53 @@ test("the updater updates only this computer's profile", function()
   has(sim:text(c), "Already up to date", "second run")
 end)
 
+test("nexus update runs the updater, reports the result and can reboot", function()
+  local overrides = {}
+  local sim, c = newWorld(overrides)
+  runInstaller(sim, c, "--yes", "--profile=generic")
+  local rebooted = 0
+  c.env.os.reboot = function() rebooted = rebooted + 1 end
+  -- 1) nothing to update
+  sim:clearText(c)
+  sim:runToEnd(c, "/nexus/bin/nexus.lua", "update")
+  has(sim:text(c), "Already up to date", "current")
+  eq(rebooted, 0, "no reboot when current")
+  -- 2) publish a change
+  local newCode = "print('v2')\n"
+  local stable = Sim.decodeJson(hostRead("manifests/stable.json"))
+  stable.files["profiles/generic/main.lua"] = sha(sim, c).digest(newCode)
+  overrides["manifests/stable.json"] = Sim.encodeJson(stable)
+  overrides["profiles/generic/main.lua"] = newCode
+  sim:clearText(c)
+  sim:runToEnd(c, "/nexus/bin/nexus.lua", "update")
+  has(sim:text(c), "Update complete", "updated")
+  has(sim:text(c), "Run `reboot`", "hint")
+  eq(rebooted, 0, "no reboot without --reboot")
+  eq(sim:readFile(c, "/profiles/generic/main.lua"), newCode, "file updated")
+  -- 3) --reboot reboots only after a real update
+  local v3 = "print('v3')\n"
+  stable.files["profiles/generic/main.lua"] = sha(sim, c).digest(v3)
+  overrides["manifests/stable.json"] = Sim.encodeJson(stable)
+  overrides["profiles/generic/main.lua"] = v3
+  sim:runToEnd(c, "/nexus/bin/nexus.lua", "update", "--reboot")
+  eq(rebooted, 1, "rebooted once")
+  sim:runToEnd(c, "/nexus/bin/nexus.lua", "update", "--reboot")
+  eq(rebooted, 1, "no reboot when nothing changed")
+end)
+
+test("nexus update reports a failed update without rebooting", function()
+  local overrides = {}
+  local sim, c = newWorld(overrides)
+  runInstaller(sim, c, "--yes", "--profile=generic")
+  local rebooted = 0
+  c.env.os.reboot = function() rebooted = rebooted + 1 end
+  local stable = Sim.decodeJson(hostRead("manifests/stable.json"))
+  stable.files["profiles/generic/main.lua"] = string.rep("d", 64)   -- hash that cannot match
+  overrides["manifests/stable.json"] = Sim.encodeJson(stable)
+  sim:clearText(c)
+  sim:runToEnd(c, "/nexus/bin/nexus.lua", "update", "--reboot")
+  has(sim:text(c), "Hash mismatch", "reason shown")
+  eq(rebooted, 0, "no reboot after failure")
+end)
+
 print(("%d install tests passed"):format(passed))

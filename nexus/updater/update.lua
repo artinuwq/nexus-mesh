@@ -93,7 +93,7 @@ local function main()
       if current~=expected:lower() then plan[#plan+1]={path=path,hash=expected:lower()}; count=count+1 end
     end
   end
-  if count==0 then print("[Nexus Updater] Already up to date."); return end
+  if count==0 then print("[Nexus Updater] Already up to date."); return false end
   print("[Nexus Updater] Files to update: "..count)
   fs.delete(STAGE); fs.delete(BACKUP); fs.makeDir(STAGE); fs.makeDir(BACKUP)
   for _, item in ipairs(plan) do
@@ -129,7 +129,13 @@ local function main()
   end
   fs.delete(JOURNAL); fs.delete(STAGE); fs.delete(BACKUP)
   print("[Nexus Updater] Update complete. Restart the device if required.")
+  return true
 end
 
-local ok, err=pcall(main)
-if not ok then printError(tostring(err)); print("No update was committed unless installation completed.") end
+-- Returns "updated", "current" or "failed" (used by `nexus update`).
+local ok, result=pcall(main)
+if not ok then
+  printError(tostring(result)); print("No update was committed unless installation completed.")
+  return "failed"
+end
+return result and "updated" or "current"

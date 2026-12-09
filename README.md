@@ -41,7 +41,7 @@ profiles/<name>/main.lua   the program of a profile, runs at boot on computers w
 profiles/<name>/profile.json   {"description": "..."} shown in the installer menu
 ```
 
-Nexus Core (`nexus/core/main.lua`, started by `startup.lua`) reads `profile` from `/nexus/system/device.json` and runs `/profiles/<profile>/main.lua`. Profile code loads shared libraries with `dofile("/nexus/lib/common.lua")` (or `common.use("name")` for other files in `nexus/lib`). Extra files inside a profile folder are installed with that profile only. To add a profile, create `profiles/<name>/main.lua` (copy `profiles/generic`), run `python tools/build_manifest.py`, and push. The updater (`lua /nexus/updater/update.lua`) updates the shared files and only this computer's profile.
+Nexus Core (`nexus/core/main.lua`, started by `startup.lua`) reads `profile` from `/nexus/system/device.json` and runs `/profiles/<profile>/main.lua`. Profile code loads shared libraries with `dofile("/nexus/lib/common.lua")` (or `common.use("name")` for other files in `nexus/lib`). Extra files inside a profile folder are installed with that profile only. To add a profile, create `profiles/<name>/main.lua` (copy `profiles/generic`), run `python tools/build_manifest.py`, and push. The updater (`nexus update`, same as `lua /nexus/updater/update.lua`) updates the shared files and only this computer's profile.
 
 Before publishing a change, regenerate both manifests and push them together with the files:
 
@@ -106,6 +106,7 @@ nexus network init            # Main Server: create network_id and the shared ke
 nexus provisioning write      # Main Server: write nexus-provision.json to the floppy
 nexus server run              # Main Server: keep running to accept registrations
 nexus join                    # New computer: enroll from the floppy
+nexus update [--reboot]       # any computer: update Nexus + this computer's profile from GitHub
 nexus peripherals            # any computer: browse attached peripherals and their actions
 nexus devices                 # Main Server: list devices
 nexus device info <id>        # Main Server: show a device

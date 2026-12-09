@@ -1,7 +1,7 @@
 {
   "channel": "stable",
   "files": {
-    "nexus/bin/nexus.lua": "c243b21113cbbd967c004c5b96804523e18caa24c463afa32cc469e3cbbff307",
+    "nexus/bin/nexus.lua": "ad31c9197724cc905cdca9debb3105deae8fe2a8c8b973c3caf4fbc718e74ef3",
     "nexus/core/main.lua": "cfaa90c61ed930d6c654209904a5df11831191d5ece3c4b97c91b95acfa89fdb",
     "nexus/lib/common.lua": "32730efd3088d1ffcd0b9f05f9c56d3b782d41ae7bc40e2abd32b714ef5d3a22",
     "nexus/lib/peripherals.lua": "07e4ef9685fda071e618f05ee7e4c2ade4b53b91f8ab88d8db49c2c653822cd2",

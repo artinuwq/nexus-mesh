@@ -13,6 +13,7 @@ local COMMANDS = {
   ["devices"] = { options = { active = true }, max = 0 },
   ["device info"] = { options = {}, max = 1 },
   ["device revoke"] = { options = { yes = true }, max = 1 },
+  ["update"] = { options = { reboot = true }, max = 0 },
   ["peripherals"] = { options = {}, max = 0 },
   ["peripheral"] = { options = {}, max = 0 }
 }
@@ -30,6 +31,7 @@ local HELP = {
   "  nexus device info <device_id>      show one device",
   "  nexus device revoke <device_id> [--yes]",
   "                                     revoke a device",
+  "  nexus update [--reboot]            update Nexus and this computer's profile from GitHub",
   "  nexus peripherals                  browse attached peripherals and their actions"
 }
 
@@ -245,6 +247,23 @@ handlers["device revoke"] = function(positional, options)
   print("Device " .. deviceId .. " revoked.")
   print("The Main Server now refuses its requests. All devices share one network key,")
   print("so full exclusion from the mesh needs key rotation (not implemented yet).")
+end
+
+handlers["update"] = function(_, options)
+  local path = "/nexus/updater/update.lua"
+  if not fs.exists(path) then return fail("The updater is not installed. Run the installer again.") end
+  local ok, status = pcall(dofile, path)
+  if not ok then return fail(tostring(status)) end
+  if status == "failed" then return end   -- the updater already printed the reason
+  if status == "updated" or status == nil then
+    if options.reboot then
+      print("Rebooting...")
+      sleep(2)
+      os.reboot()
+    else
+      print("Run `reboot` to apply the update (or use `nexus update --reboot`).")
+    end
+  end
 end
 
 handlers["peripherals"] = function()
