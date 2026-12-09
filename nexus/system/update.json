@@ -1,4 +1,4 @@
 {
-  "base_url": "https://raw.githubusercontent.com/OWNER/REPOSITORY/BRANCH",
+  "base_url": "https://raw.githubusercontent.com/artinuwq/nexus-mesh/main",
   "manifest_path": "manifests/stable.json"
 }

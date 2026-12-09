@@ -1,8 +1,16 @@
 {
-  "manifest_format": 1,
   "channel": "stable",
   "files": {
-    "nexus/core/main.lua": "REPLACE_WITH_SHA256",
-    "nexus/network/network.lua": "REPLACE_WITH_SHA256"
-  }
+    "nexus/bin/nexus.lua": "613dfcb5fc5e1a397d156eed03694a105e101f849e66b2265a48bc1b636308cd",
+    "nexus/core/main.lua": "d9d46e58345116ec239bc69de6a857c09e163cdcaf534c2177b3170ffc39e8e3",
+    "nexus/network/network.lua": "6e03535b4eda2b7397bd2aaac35303d8c12647ce57256e575fec2d28c4f69300",
+    "nexus/provisioning/client.lua": "386ddc9b45d8eb9867a8caeeeb76c27bc88e8eee57716ecb59d76eed67943758",
+    "nexus/provisioning/common.lua": "78882b173a6ba9573b6438368ae406b046cc1b107898813ea02fcb5ad292494c",
+    "nexus/provisioning/floppy.lua": "610a0f2e55c7cd5ffe89316ff7e0bebe28578c584b897bf6f9eb54996335579c",
+    "nexus/provisioning/registry.lua": "eb5ef5e68d686201dadea36ee6976b1e9d745c6e0cbe0475a3a0c5fb61774ddf",
+    "nexus/provisioning/server.lua": "24b6f9237615efe2955adc182a8807f9c769d76da21c7a519b1d31933711fa4b",
+    "nexus/security/hmac.lua": "3f009d387584dd22058c8b88ef7df905b652487c398795ce36ebfdf6a3439be4",
+    "nexus/security/random.lua": "bb3048930571873b5db92d514e062c5e025eb0fb6b56d1cd329e18e81104c024"
+  },
+  "manifest_format": 1
 }

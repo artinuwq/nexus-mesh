@@ -1,0 +1,28 @@
+{
+  "channel": "stable",
+  "config": {
+    "nexus/system/device.json": "4f7f53d013212f7aff106fd783bd1e233646f4607b1a0c3c017d7d4cae4fbff7",
+    "nexus/system/update.json": "f3ef371c3517ad963f0410ec908a90fcc6b0a62864c61713fd6ddaa1a2e45396"
+  },
+  "files": {
+    "nexus/bin/nexus.lua": "613dfcb5fc5e1a397d156eed03694a105e101f849e66b2265a48bc1b636308cd",
+    "nexus/core/main.lua": "d9d46e58345116ec239bc69de6a857c09e163cdcaf534c2177b3170ffc39e8e3",
+    "nexus/network/network.lua": "6e03535b4eda2b7397bd2aaac35303d8c12647ce57256e575fec2d28c4f69300",
+    "nexus/provisioning/client.lua": "386ddc9b45d8eb9867a8caeeeb76c27bc88e8eee57716ecb59d76eed67943758",
+    "nexus/provisioning/common.lua": "78882b173a6ba9573b6438368ae406b046cc1b107898813ea02fcb5ad292494c",
+    "nexus/provisioning/floppy.lua": "610a0f2e55c7cd5ffe89316ff7e0bebe28578c584b897bf6f9eb54996335579c",
+    "nexus/provisioning/registry.lua": "eb5ef5e68d686201dadea36ee6976b1e9d745c6e0cbe0475a3a0c5fb61774ddf",
+    "nexus/provisioning/server.lua": "24b6f9237615efe2955adc182a8807f9c769d76da21c7a519b1d31933711fa4b",
+    "nexus/security/hmac.lua": "3f009d387584dd22058c8b88ef7df905b652487c398795ce36ebfdf6a3439be4",
+    "nexus/security/random.lua": "bb3048930571873b5db92d514e062c5e025eb0fb6b56d1cd329e18e81104c024",
+    "nexus/updater/sha256.lua": "c48fc61c1b2f8763fba923e04e3931ef85751c56356cd1e56f97bdefbda15b14",
+    "nexus/updater/update.lua": "d3f53fa05ae435d09b19d2b098c0722e8f126694c3c814f1a95f2abfe89f73dc",
+    "startup.lua": "0723548f8aea0654f44819bfc97763bb760604fb62ec5de1f2aae419e5346eb6"
+  },
+  "manifest_format": 1,
+  "tests": {
+    "tests/crypto_selftest.lua": "ade0832da54f314b675728a7ea6ac4ea97670803c532e5dd8806a82f6f4503cc",
+    "tests/network_smoke.lua": "e5ac44d3069d2ddf2e2c04729056462096aec08b7dc8be7eb6826c37fc3aeba6",
+    "tests/provisioning_selftest.lua": "2c2290ea200fc4434709a21b8f7e4e0833fd6e79502f120097584d5d3fc9eeb2"
+  }
+}

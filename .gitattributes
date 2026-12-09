@@ -1,0 +1,3 @@
+# Keep every file LF in the repository AND in working copies, so the SHA-256
+# hashes in manifests/*.json match what raw.githubusercontent.com serves.
+* text=auto eol=lf

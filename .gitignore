@@ -1,0 +1,9 @@
+# Local network credentials — never commit this file.
+nexus/system/network.key
+# Local per-computer Nexus state — never commit.
+nexus/system/network.json
+nexus/system/devices.json
+nexus/system/network.key.pending
+nexus/system/archive/
+nexus/system/*.tmp
+nexus/system/*.old
