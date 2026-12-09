@@ -106,6 +106,7 @@ nexus network init            # Main Server: create network_id and the shared ke
 nexus provisioning write      # Main Server: write nexus-provision.json to the floppy
 nexus server run              # Main Server: keep running to accept registrations
 nexus join                    # New computer: enroll from the floppy
+nexus peripherals            # any computer: browse attached peripherals and their actions
 nexus devices                 # Main Server: list devices
 nexus device info <id>        # Main Server: show a device
 nexus device revoke <id>      # Main Server: revoke a device

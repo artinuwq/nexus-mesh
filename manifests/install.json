@@ -5,9 +5,10 @@
     "nexus/system/update.json": "f3ef371c3517ad963f0410ec908a90fcc6b0a62864c61713fd6ddaa1a2e45396"
   },
   "files": {
-    "nexus/bin/nexus.lua": "613dfcb5fc5e1a397d156eed03694a105e101f849e66b2265a48bc1b636308cd",
+    "nexus/bin/nexus.lua": "c243b21113cbbd967c004c5b96804523e18caa24c463afa32cc469e3cbbff307",
     "nexus/core/main.lua": "cfaa90c61ed930d6c654209904a5df11831191d5ece3c4b97c91b95acfa89fdb",
     "nexus/lib/common.lua": "32730efd3088d1ffcd0b9f05f9c56d3b782d41ae7bc40e2abd32b714ef5d3a22",
+    "nexus/lib/peripherals.lua": "07e4ef9685fda071e618f05ee7e4c2ade4b53b91f8ab88d8db49c2c653822cd2",
     "nexus/network/network.lua": "6e03535b4eda2b7397bd2aaac35303d8c12647ce57256e575fec2d28c4f69300",
     "nexus/provisioning/client.lua": "386ddc9b45d8eb9867a8caeeeb76c27bc88e8eee57716ecb59d76eed67943758",
     "nexus/provisioning/common.lua": "78882b173a6ba9573b6438368ae406b046cc1b107898813ea02fcb5ad292494c",

@@ -12,7 +12,9 @@ local COMMANDS = {
   ["server run"] = { options = {}, max = 0 },
   ["devices"] = { options = { active = true }, max = 0 },
   ["device info"] = { options = {}, max = 1 },
-  ["device revoke"] = { options = { yes = true }, max = 1 }
+  ["device revoke"] = { options = { yes = true }, max = 1 },
+  ["peripherals"] = { options = {}, max = 0 },
+  ["peripheral"] = { options = {}, max = 0 }
 }
 
 local HELP = {
@@ -27,7 +29,8 @@ local HELP = {
   "  nexus devices [--active]           list registered devices",
   "  nexus device info <device_id>      show one device",
   "  nexus device revoke <device_id> [--yes]",
-  "                                     revoke a device"
+  "                                     revoke a device",
+  "  nexus peripherals                  browse attached peripherals and their actions"
 }
 
 local function show(lines)
@@ -243,6 +246,11 @@ handlers["device revoke"] = function(positional, options)
   print("The Main Server now refuses its requests. All devices share one network key,")
   print("so full exclusion from the mesh needs key rotation (not implemented yet).")
 end
+
+handlers["peripherals"] = function()
+  return dofile("/nexus/lib/peripherals.lua").run()
+end
+handlers["peripheral"] = handlers["peripherals"]
 
 local function main()
   if #args == 0 or args[1] == "help" or args[1] == "--help" or args[1] == "-h" then
