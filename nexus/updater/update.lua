@@ -78,15 +78,20 @@ local function main()
   print("[Nexus Updater] Fetching manifest...")
   local manifest=textutils.unserializeJSON(httpGet(base.."/"..manifestPath))
   assert(type(manifest)=="table" and manifest.manifest_format==1 and type(manifest.files)=="table", "Unsupported manifest")
+  local device=json("/nexus/system/device.json",{})
+  local myProfile=type(device.profile)=="string" and device.profile or "generic"
+  local function wanted(path) local p=path:match("^profiles/([^/]+)/"); return p==nil or p==myProfile end
   local installed=json(STATE,{files={}})
   installed.files=installed.files or {}
   local plan={}; local count=0
   for path, expected in pairs(manifest.files) do
     assert(safePath(path), "Manifest contains protected/invalid path: "..tostring(path))
     assert(type(expected)=="string" and expected:match("^[0-9a-fA-F]+$") and #expected==64, "Invalid SHA-256 for "..path)
-    local current=nil
-    if fs.exists(path) and not fs.isDir(path) then current=sha.digest(read(path) or "") end
-    if current~=expected:lower() then plan[#plan+1]={path=path,hash=expected:lower()}; count=count+1 end
+    if wanted(path) then
+      local current=nil
+      if fs.exists(path) and not fs.isDir(path) then current=sha.digest(read(path) or "") end
+      if current~=expected:lower() then plan[#plan+1]={path=path,hash=expected:lower()}; count=count+1 end
+    end
   end
   if count==0 then print("[Nexus Updater] Already up to date."); return end
   print("[Nexus Updater] Files to update: "..count)
@@ -114,7 +119,7 @@ local function main()
       assert(sha.digest(read(item.path) or "")==item.hash,"Post-install verification failed: "..item.path)
     end
     local nextState={manifest_id=manifest.manifest_id or "",channel=manifest.channel or "stable",files={}}
-    for path, hash in pairs(manifest.files) do nextState.files[path]=hash:lower() end
+    for path, hash in pairs(manifest.files) do if wanted(path) then nextState.files[path]=hash:lower() end end
     write(STATE,textutils.serializeJSON(nextState))
   end)
   if not ok then

@@ -52,6 +52,9 @@ local function sha(sim, c)
   return c.env.dofile("/nexus/updater/sha256.lua")
 end
 
+local function exists(c, path) return c.env.fs.exists(path) end
+local function deviceOf(sim, c) return Sim.decodeJson(sim:readFile(c, "/nexus/system/device.json")) end
+
 local manifest = Sim.decodeJson(hostRead("manifests/install.json"))
 ok(manifest and manifest.files, "manifests/install.json must exist (run tools/build_manifest.py)")
 
@@ -65,8 +68,9 @@ end
 
 test("fresh install puts every file in place with matching hashes", function()
   local sim, c = newWorld()
-  c.inputs = { "y" }
+  c.inputs = { "generic", "y" }
   local out = runInstaller(sim, c)
+  has(out, "Available profiles", "profile list")
   has(out, "Installed", "summary")
   local S = sha(sim, c)
   for path, hash in pairs(manifest.files) do
@@ -74,6 +78,12 @@ test("fresh install puts every file in place with matching hashes", function()
     ok(data, path .. " missing")
     eq(S.digest(data), hash, "hash of " .. path)
   end
+  for path, hash in pairs(manifest.profiles.generic.files) do
+    eq(S.digest(sim:readFile(c, "/" .. path) or ""), hash, "profile file " .. path)
+  end
+  ok(not exists(c, "/profiles/reactor-control"), "other profiles are not installed")
+  eq(deviceOf(sim, c).profile, "generic", "device.json profile")
+  ok(exists(c, "/nexus/lib/common.lua"), "shared library installed")
   ok(sim:readFile(c, "/nexus/system/device.json"), "device.json created")
   eq(Sim.decodeJson(sim:readFile(c, "/nexus/system/update.json")).base_url, BASE, "updater base_url")
   ok(not c.env.fs.exists("/.nexus-install"), "staging cleaned up")
@@ -91,7 +101,7 @@ end)
 
 test("answering n changes nothing", function()
   local sim, c = newWorld()
-  c.inputs = { "n" }
+  c.inputs = { "1", "n" }
   local out = runInstaller(sim, c)
   has(out, "Cancelled", "message")
   ok(not c.env.fs.exists("/nexus"), "nothing installed")
@@ -101,7 +111,7 @@ end)
 test("reinstall keeps local identity/config and backs up a foreign startup.lua", function()
   local sim, c = newWorld()
   runInstaller(sim, c, "--yes")
-  sim:writeFile(c, "/nexus/system/device.json", '{"device_id":"dev-mine","name":"mine","profile":"x"}')
+  sim:writeFile(c, "/nexus/system/device.json", '{"device_id":"dev-mine","name":"mine","profile":"generic"}')
   sim:writeFile(c, "/nexus/system/network.key", "SECRET")
   sim:writeFile(c, "/nexus/core/main.lua", "-- locally edited")
   sim:writeFile(c, "/startup.lua", "print('my own startup')")
@@ -171,8 +181,95 @@ test("the freshly installed updater accepts the installed state", function()
   local stable = Sim.decodeJson(hostRead("manifests/stable.json"))
   local S = sha(sim, c)
   for path, hash in pairs(stable.files) do
-    eq(S.digest(sim:readFile(c, "/" .. path) or ""), hash, "stable hash of " .. path)
+    local other = path:match("^profiles/([^/]+)/")
+    if not other or other == "generic" then
+      eq(S.digest(sim:readFile(c, "/" .. path) or ""), hash, "stable hash of " .. path)
+    end
   end
+end)
+
+test("--profile installs only that profile and stores it in device.json", function()
+  local sim, c = newWorld()
+  local out = runInstaller(sim, c, "--yes", "--profile=reactor-control")
+  has(out, "Profile: reactor-control", "summary")
+  for path, hash in pairs(manifest.profiles["reactor-control"].files) do
+    eq(sha(sim, c).digest(sim:readFile(c, "/" .. path) or ""), hash, path)
+  end
+  ok(not exists(c, "/profiles/generic"), "generic not installed")
+  eq(deviceOf(sim, c).profile, "reactor-control", "device.json profile")
+end)
+
+test("interactive choice by number", function()
+  local sim, c = newWorld()
+  c.inputs = { "2", "y" }
+  runInstaller(sim, c)
+  eq(deviceOf(sim, c).profile, "reactor-control", "second profile in the sorted list")
+end)
+
+test("unknown profile is refused and lists the available ones", function()
+  local sim, c = newWorld()
+  local out = runInstaller(sim, c, "--yes", "--profile=nope")
+  has(out, "Unknown profile 'nope'", "error")
+  has(out, "generic, reactor-control", "available list")
+  ok(not exists(c, "/nexus"), "nothing installed")
+end)
+
+test("reinstall keeps the current profile; --profile switches it and keeps identity", function()
+  local sim, c = newWorld()
+  runInstaller(sim, c, "--yes", "--profile=reactor-control")
+  sim:writeFile(c, "/nexus/system/device.json", '{"device_id":"dev-mine","name":"mine","profile":"reactor-control"}')
+  runInstaller(sim, c, "--yes")
+  eq(deviceOf(sim, c).profile, "reactor-control", "profile kept without --profile")
+  ok(not exists(c, "/profiles/generic"), "no switch to generic")
+  runInstaller(sim, c, "--yes", "--profile=generic")
+  local d = deviceOf(sim, c)
+  eq(d.profile, "generic", "switched")
+  eq(d.device_id, "dev-mine", "device id kept")
+  ok(exists(c, "/profiles/generic/main.lua"), "new profile code installed")
+end)
+
+test("profile files must stay inside their own profile folder", function()
+  local m = Sim.decodeJson(hostRead("manifests/install.json"))
+  m.profiles.generic.files["profiles/reactor-control/evil.lua"] = string.rep("b", 64)
+  local sim, c = newWorld({ ["manifests/install.json"] = Sim.encodeJson(m) })
+  local out = runInstaller(sim, c, "--yes", "--profile=generic")
+  has(out, "forbidden path", "error")
+  ok(not exists(c, "/nexus"), "nothing installed")
+end)
+
+test("Nexus Core runs the code of the profile in device.json", function()
+  local sim, c = newWorld()
+  runInstaller(sim, c, "--yes", "--profile=reactor-control")
+  sim:clearText(c)
+  sim:runToEnd(c, "/nexus/core/main.lua")
+  local last = c.shellRuns[#c.shellRuns]
+  eq(last and last[1], "/profiles/reactor-control/main.lua", "profile entry point")
+  has(sim:text(c), "profile: reactor-control", "banner")
+  -- missing profile code gives a helpful message instead of a crash
+  c.env.fs.delete("/profiles/reactor-control")
+  sim:clearText(c)
+  sim:runToEnd(c, "/nexus/core/main.lua")
+  has(sim:text(c), "Run the installer again with --profile=reactor-control", "hint")
+end)
+
+test("the updater updates only this computer's profile", function()
+  local overrides = {}
+  local sim, c = newWorld(overrides)
+  runInstaller(sim, c, "--yes", "--profile=generic")
+  local newCode = "print('updated generic')\n"
+  local stable = Sim.decodeJson(hostRead("manifests/stable.json"))
+  stable.files["profiles/generic/main.lua"] = sha(sim, c).digest(newCode)
+  stable.files["profiles/reactor-control/main.lua"] = string.rep("c", 64) -- would fail if it were fetched
+  overrides["manifests/stable.json"] = Sim.encodeJson(stable)
+  overrides["profiles/generic/main.lua"] = newCode
+  sim:clearText(c)
+  sim:runToEnd(c, "/nexus/updater/update.lua")
+  has(sim:text(c), "Update complete", "updater output")
+  eq(sim:readFile(c, "/profiles/generic/main.lua"), newCode, "own profile updated")
+  ok(not exists(c, "/profiles/reactor-control"), "other profile not downloaded")
+  sim:clearText(c)
+  sim:runToEnd(c, "/nexus/updater/update.lua")
+  has(sim:text(c), "Already up to date", "second run")
 end)
 
 print(("%d install tests passed"):format(passed))

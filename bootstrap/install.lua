@@ -3,11 +3,17 @@
 --   wget run https://raw.githubusercontent.com/artinuwq/nexus-mesh/main/bootstrap/install.lua
 --
 -- Options (append after the URL):
+--   --profile=NAME  install this profile's code (default: ask; reinstall keeps the current one)
 --   --branch=NAME   install from another branch (default: main)
 --   --base=URL      install from another raw-content base URL (forks, mirrors)
 --   --tests         also install the self-tests into /nexus/tests
 --   --yes           do not ask for confirmation
 --   --help
+--
+-- Shared files (/nexus: libraries, network, updater, core) go on every computer.
+-- Code for the chosen profile (profiles/<name>/) is installed too; other profiles
+-- are not. The profile is stored in /nexus/system/device.json and Nexus Core runs
+-- /profiles/<profile>/main.lua at boot.
 --
 -- It downloads manifests/install.json, downloads every listed file into a
 -- staging folder, verifies each SHA-256, and only then copies the files into
@@ -31,7 +37,11 @@ local function parseArgs(argv)
     local name, value = a:match("^%-%-([%w%-]+)=(.*)$")
     if not name then name = a:match("^%-%-([%w%-]+)$") end
     if not name then return nil, "Unknown argument: " .. a end
-    if name == "branch" or name == "base" then
+    if name == "profile" then
+      if value == nil then i = i + 1; value = argv[i] end
+      if not value or not value:match("^[%w_%-]+$") then return nil, "Option --profile needs a name like generic." end
+      o.profile = value
+    elseif name == "branch" or name == "base" then
       if value == nil then i = i + 1; value = argv[i] end
       if not value or value == "" then return nil, "Option --" .. name .. " needs a value." end
       if name == "branch" then
@@ -90,7 +100,7 @@ local function httpGet(url)
   return nil, lastErr
 end
 
-local function validPath(path, group)
+local function validPath(path, group, profileName)
   if type(path) ~= "string" or path == "" or path:find("%z") or path:find("\\", 1, true) then return false end
   if path:sub(1, 1) == "/" then return false end
   for part in path:gmatch("[^/]+") do
@@ -99,7 +109,10 @@ local function validPath(path, group)
   if group == "files" then
     if path == "startup.lua" then return true end
     if path:match("^nexus/system/") then return false end
-    return path:match("^nexus/") ~= nil or path:match("^profiles/") ~= nil or path:match("^applications/") ~= nil
+    return path:match("^nexus/") ~= nil
+  elseif group == "profile" then
+    local prefix = "profiles/" .. tostring(profileName) .. "/"
+    return path:sub(1, #prefix) == prefix and #path > #prefix
   elseif group == "config" then
     return CONFIG_ALLOWED[path] == true
   elseif group == "tests" then
@@ -118,7 +131,7 @@ end
 
 local HELP = {
   "Nexus installer",
-  "  wget run <url>/bootstrap/install.lua [--branch=NAME] [--base=URL] [--tests] [--yes]",
+  "  wget run <url>/bootstrap/install.lua [--profile=NAME] [--branch=NAME] [--base=URL] [--tests] [--yes]",
 }
 
 local function run(opts)
@@ -138,18 +151,75 @@ local function run(opts)
   end
 
   -- Build and validate the plan.
+  local profiles = manifest.profiles
+  if type(profiles) ~= "table" then profiles = {} end
+  local profileNames = {}
+  for name, entry in pairs(profiles) do
+    if type(name) ~= "string" or not name:match("^[%w_%-]+$") or type(entry) ~= "table" or type(entry.files) ~= "table" then
+      error("Manifest has an invalid profile entry.", 0)
+    end
+    profileNames[#profileNames + 1] = name
+  end
+  table.sort(profileNames)
+
+  -- Which profile? --profile wins; else keep this computer's current one; else ask.
+  local currentDevice = textutils.unserializeJSON(readFile("nexus/system/device.json") or "") 
+  local currentProfile = type(currentDevice) == "table" and type(currentDevice.profile) == "string" and currentDevice.profile or nil
+  local profile, profileExplicit
+  if opts.profile then
+    if not profiles[opts.profile] then
+      error("Unknown profile '" .. opts.profile .. "'. Available: " .. table.concat(profileNames, ", "), 0)
+    end
+    profile, profileExplicit = opts.profile, true
+  elseif currentProfile and profiles[currentProfile] then
+    profile = currentProfile
+  elseif #profileNames == 0 then
+    profile = nil
+  elseif opts.yes then
+    if currentProfile then
+      error("Profile '" .. currentProfile .. "' is not in the repository. Use --profile=NAME (" .. table.concat(profileNames, ", ") .. ").", 0)
+    end
+    profile = profiles.generic and "generic" or profileNames[1]
+    profileExplicit = true
+  else
+    print("Available profiles:")
+    local default = 1
+    for index, name in ipairs(profileNames) do
+      if name == "generic" then default = index end
+      local desc = type(profiles[name].description) == "string" and profiles[name].description or ""
+      print(("  %d) %s%s"):format(index, name, desc ~= "" and (" - " .. desc) or ""))
+    end
+    for _ = 1, 3 do
+      write(("Choose profile (number or name) [%d]: "):format(default))
+      local answer = (read() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+      if answer == "" then profile = profileNames[default]
+      elseif profiles[answer] then profile = answer
+      elseif tonumber(answer) and profileNames[tonumber(answer)] then profile = profileNames[tonumber(answer)] end
+      if profile then break end
+      print("Unknown choice.")
+    end
+    if not profile then error("No profile chosen.", 0) end
+    profileExplicit = true
+  end
+
   local plan = {}
-  local function addGroup(group, tbl)
+  local function addGroup(group, tbl, profileName)
     if tbl == nil then return end
     if type(tbl) ~= "table" then error("Manifest group '" .. group .. "' is invalid.", 0) end
     for path, hash in pairs(tbl) do
-      if not validPath(path, group) then error("Manifest has a forbidden path: " .. tostring(path), 0) end
+      if not validPath(path, group, profileName) then error("Manifest has a forbidden path: " .. tostring(path), 0) end
       if not validHash(hash) then error("Manifest has an invalid SHA-256 for " .. path, 0) end
       plan[#plan + 1] = { path = path, hash = hash:lower(), group = group,
         target = (group == "tests") and ("nexus/" .. path) or path }
     end
   end
   addGroup("files", manifest.files)
+  if profile then
+    addGroup("profile", profiles[profile].files, profile)
+    if not profiles[profile].files["profiles/" .. profile .. "/main.lua"] then
+      error("Profile '" .. profile .. "' has no main.lua.", 0)
+    end
+  end
   addGroup("config", manifest.config)
   if opts.tests then addGroup("tests", manifest.tests) end
   table.sort(plan, function(a, b) return a.path < b.path end)
@@ -172,6 +242,7 @@ local function run(opts)
   end
 
   local existing = fs.exists("nexus/core/main.lua")
+  if profile then print("Profile: " .. profile) end
   print(("%d files%s%s."):format(#items,
     existing and ", updating an existing Nexus install" or "",
     kept > 0 and (", keeping " .. kept .. " local config file(s)") or ""))
@@ -263,6 +334,17 @@ local function run(opts)
     end
   end
 
+  -- Store the chosen profile in device.json (identity fields are kept).
+  if profile then
+    local devRaw = readFile("nexus/system/device.json")
+    local dev = devRaw and textutils.unserializeJSON(devRaw)
+    if type(dev) == "table" and dev.profile ~= profile and (profileExplicit or dev.profile == nil) then
+      dev.profile = profile
+      local wrote, werr = pcall(writeFile, "nexus/system/device.json", textutils.serializeJSON(dev))
+      if not wrote then print("Warning: could not store the profile in device.json: " .. tostring(werr)) end
+    end
+  end
+
   -- Make the `nexus` command work right away (startup.lua does it on every boot).
   if shell and shell.path and shell.setPath then
     local current = shell.path()
@@ -274,6 +356,7 @@ local function run(opts)
   cleanup()
   print("")
   print(("Installed %d files (%d bytes)."):format(#items, total))
+  if profile then print("Profile '" .. profile .. "': /profiles/" .. profile .. "/main.lua runs at boot.") end
   if startupBackup then print("Your previous startup.lua was saved as /startup.lua.bak") end
   print("Next:")
   print("  nexus help                  list commands")
