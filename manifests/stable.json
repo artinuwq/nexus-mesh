@@ -15,7 +15,7 @@
     "nexus/security/random.lua": "bb3048930571873b5db92d514e062c5e025eb0fb6b56d1cd329e18e81104c024",
     "profiles/generic/main.lua": "96f85237aae2837499ae3b8a5d4ab2b6e7b4de628db3129df783812367c4c1d2",
     "profiles/generic/profile.json": "b771c478a7d842713077f0e6a74933d2544cc2881e285b7a4866f6ac38c41d8d",
-    "profiles/reactor-control/main.lua": "e244f8ee34d2e82b0e0f9aab4560add50434e7faae4bd0c8c41a8ddbc5ed2a48",
+    "profiles/reactor-control/main.lua": "99549a21653d5f6c680f95ffb0f2d0ab1ee2a75499849cf63fb2d816a50e0f5f",
     "profiles/reactor-control/profile.json": "85b1034b02c35a6f31c0552041fcb14c70bf6b195782d231bb0f0febc22e752b"
   },
   "manifest_format": 1

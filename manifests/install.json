@@ -33,7 +33,7 @@
     "reactor-control": {
       "description": "\u0417\u0430\u0433\u043e\u0442\u043e\u0432\u043a\u0430 \u0434\u043b\u044f \u0443\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u044f \u0440\u0435\u0430\u043a\u0442\u043e\u0440\u043e\u043c (\u043b\u043e\u0433\u0438\u043a\u0443 \u0434\u043e\u043f\u0438\u0448\u0438 \u0441\u0430\u043c)",
       "files": {
-        "profiles/reactor-control/main.lua": "e244f8ee34d2e82b0e0f9aab4560add50434e7faae4bd0c8c41a8ddbc5ed2a48",
+        "profiles/reactor-control/main.lua": "99549a21653d5f6c680f95ffb0f2d0ab1ee2a75499849cf63fb2d816a50e0f5f",
         "profiles/reactor-control/profile.json": "85b1034b02c35a6f31c0552041fcb14c70bf6b195782d231bb0f0febc22e752b"
       }
     }
