@@ -1,29 +1,25 @@
-# Nexus Update Engine — Starter Specification
+# Nexus Commit-based Update System
+
+## Version identity
+
+The selected GitHub branch is resolved through `GET https://api.github.com/repos/<owner>/<repo>/commits/<branch>`. The full 40-character SHA is the installed version identity. The installer and updater fetch the manifest and every payload from `https://raw.githubusercontent.com/<owner>/<repo>/<sha>/<path>`; no mutable branch URL is used after resolution.
+
+`/nexus/system/installed.json` stores `repository`, `branch`, `installed_commit`, and `channel`. An older installation without this state synchronizes the active profile from the current pinned commit, then writes state after successful installation. A failed API request is an error, never an indication that the installation is current.
 
 ## Manifest format 1
 
-- `manifest_format`: integer schema version.
-- `channel`: release channel label.
-- `manifest_id`: optional identifier for the complete manifest content.
-- `files`: mapping of root-relative file paths to lowercase SHA-256 hex digests.
+`files`, profile `files`, `config`, and `tests` map repository-relative paths to `true`. Legacy SHA-256 string values remain readable, but hashes are not required or checked. The manifest still determines install/update membership, profile choices, local configuration files, and optional tests.
 
-## Update algorithm
+## Installation and recovery
 
-1. Fetch the manifest over HTTPS.
-2. Validate format and every path/hash entry.
-3. Hash local files and build a changed-file plan.
-4. Download changed files into staging.
-5. Verify every staged file against the manifest digest.
-6. Back up existing targets and persist an install journal.
-7. Replace changed files.
-8. Verify installed files again.
-9. Write installed-state metadata and remove the journal.
+The bootstrap validates allowed path groups, stages all downloads, preserves existing local configuration and device identity, then backs up and installs. If file replacement or state persistence fails, it restores prior files and state. Config entries are only created when missing. `--profile`, `--branch`, `--base`, `--tests`, and `--yes` remain supported.
 
-If installation fails or the device restarts while the journal says `installing`, restore backups in reverse order.
+The updater checks the commit before fetching a manifest. Matching state returns `current` and prints `Already up to date`; a changed or missing commit installs the active device profile only. Its persistent journal restores changed files and prior state after interruption. It never replaces startup, updater code, updater support code, or `/nexus/system` files.
 
-## Safety boundaries
+## Migrating existing devices
 
-- No deletion of files in this starter.
-- No update of updater/bootstrap/system identity/configuration.
-- No binary delta patches.
-- Manifest signature verification is not implemented yet and is required before privileged production use.
+Run the current bootstrap again using the same source and desired profile. It will preserve `device.json`, existing configuration, network identity, and keys; stage and install the selected version; then create `installed.json`. Existing installations may also run `nexus update`: without a commit state the updater performs an initial profile synchronization and records the current SHA only after success.
+
+## Verification
+
+Run the offline installer and updater tests with the repository's supported Lua runner. In Minecraft/CC:Tweaked, verify first installation, update from an older SHA, a repeated no-op update, a profile-specific update, HTTP/API failure, and restart during installation followed by journal recovery. Also check that the second successful invocation reports current.

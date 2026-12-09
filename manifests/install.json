@@ -1,46 +1,46 @@
 {
   "channel": "stable",
   "config": {
-    "nexus/system/device.json": "4f7f53d013212f7aff106fd783bd1e233646f4607b1a0c3c017d7d4cae4fbff7",
-    "nexus/system/update.json": "f3ef371c3517ad963f0410ec908a90fcc6b0a62864c61713fd6ddaa1a2e45396"
+    "nexus/system/device.json": true,
+    "nexus/system/update.json": true
   },
   "files": {
-    "nexus/bin/nexus.lua": "ad31c9197724cc905cdca9debb3105deae8fe2a8c8b973c3caf4fbc718e74ef3",
-    "nexus/core/main.lua": "cfaa90c61ed930d6c654209904a5df11831191d5ece3c4b97c91b95acfa89fdb",
-    "nexus/lib/common.lua": "32730efd3088d1ffcd0b9f05f9c56d3b782d41ae7bc40e2abd32b714ef5d3a22",
-    "nexus/lib/peripherals.lua": "07e4ef9685fda071e618f05ee7e4c2ade4b53b91f8ab88d8db49c2c653822cd2",
-    "nexus/network/network.lua": "6e03535b4eda2b7397bd2aaac35303d8c12647ce57256e575fec2d28c4f69300",
-    "nexus/provisioning/client.lua": "386ddc9b45d8eb9867a8caeeeb76c27bc88e8eee57716ecb59d76eed67943758",
-    "nexus/provisioning/common.lua": "78882b173a6ba9573b6438368ae406b046cc1b107898813ea02fcb5ad292494c",
-    "nexus/provisioning/floppy.lua": "610a0f2e55c7cd5ffe89316ff7e0bebe28578c584b897bf6f9eb54996335579c",
-    "nexus/provisioning/registry.lua": "eb5ef5e68d686201dadea36ee6976b1e9d745c6e0cbe0475a3a0c5fb61774ddf",
-    "nexus/provisioning/server.lua": "24b6f9237615efe2955adc182a8807f9c769d76da21c7a519b1d31933711fa4b",
-    "nexus/security/hmac.lua": "3f009d387584dd22058c8b88ef7df905b652487c398795ce36ebfdf6a3439be4",
-    "nexus/security/random.lua": "bb3048930571873b5db92d514e062c5e025eb0fb6b56d1cd329e18e81104c024",
-    "nexus/updater/sha256.lua": "c48fc61c1b2f8763fba923e04e3931ef85751c56356cd1e56f97bdefbda15b14",
-    "nexus/updater/update.lua": "bb6474ec296bc4a123eaa4fa1c1af97d6426c5864b5266cfc995aa05ca9624b0",
-    "startup.lua": "0723548f8aea0654f44819bfc97763bb760604fb62ec5de1f2aae419e5346eb6"
+    "nexus/bin/nexus.lua": true,
+    "nexus/core/main.lua": true,
+    "nexus/lib/common.lua": true,
+    "nexus/lib/peripherals.lua": true,
+    "nexus/network/network.lua": true,
+    "nexus/provisioning/client.lua": true,
+    "nexus/provisioning/common.lua": true,
+    "nexus/provisioning/floppy.lua": true,
+    "nexus/provisioning/registry.lua": true,
+    "nexus/provisioning/server.lua": true,
+    "nexus/security/hmac.lua": true,
+    "nexus/security/random.lua": true,
+    "nexus/updater/sha256.lua": true,
+    "nexus/updater/update.lua": true,
+    "startup.lua": true
   },
   "manifest_format": 1,
   "profiles": {
     "generic": {
       "description": "\u0411\u0430\u0437\u043e\u0432\u044b\u0439 \u043f\u0440\u043e\u0444\u0438\u043b\u044c: \u0448\u0430\u0431\u043b\u043e\u043d \u043f\u0440\u043e\u0433\u0440\u0430\u043c\u043c\u044b + \u0441\u0435\u0442\u044c",
       "files": {
-        "profiles/generic/main.lua": "96f85237aae2837499ae3b8a5d4ab2b6e7b4de628db3129df783812367c4c1d2",
-        "profiles/generic/profile.json": "b771c478a7d842713077f0e6a74933d2544cc2881e285b7a4866f6ac38c41d8d"
+        "profiles/generic/main.lua": true,
+        "profiles/generic/profile.json": true
       }
     },
     "reactor-control": {
       "description": "\u0417\u0430\u0433\u043e\u0442\u043e\u0432\u043a\u0430 \u0434\u043b\u044f \u0443\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u044f \u0440\u0435\u0430\u043a\u0442\u043e\u0440\u043e\u043c (\u043b\u043e\u0433\u0438\u043a\u0443 \u0434\u043e\u043f\u0438\u0448\u0438 \u0441\u0430\u043c)",
       "files": {
-        "profiles/reactor-control/main.lua": "423166e5c8e78842b78de1f40283dff56c5baff7aeda1f6cbdf8f91648605c79",
-        "profiles/reactor-control/profile.json": "85b1034b02c35a6f31c0552041fcb14c70bf6b195782d231bb0f0febc22e752b"
+        "profiles/reactor-control/main.lua": true,
+        "profiles/reactor-control/profile.json": true
       }
     }
   },
   "tests": {
-    "tests/crypto_selftest.lua": "ade0832da54f314b675728a7ea6ac4ea97670803c532e5dd8806a82f6f4503cc",
-    "tests/network_smoke.lua": "e5ac44d3069d2ddf2e2c04729056462096aec08b7dc8be7eb6826c37fc3aeba6",
-    "tests/provisioning_selftest.lua": "2c2290ea200fc4434709a21b8f7e4e0833fd6e79502f120097584d5d3fc9eeb2"
+    "tests/crypto_selftest.lua": true,
+    "tests/network_smoke.lua": true,
+    "tests/provisioning_selftest.lua": true
   }
 }

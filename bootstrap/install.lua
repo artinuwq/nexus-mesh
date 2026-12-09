@@ -15,22 +15,22 @@
 -- are not. The profile is stored in /nexus/system/device.json and Nexus Core runs
 -- /profiles/<profile>/main.lua at boot.
 --
--- It downloads manifests/install.json, downloads every listed file into a
--- staging folder, verifies each SHA-256, and only then copies the files into
--- place (with backup and rollback). Local identity/config in /nexus/system is
+-- It resolves a branch to a commit, downloads that commit's install manifest
+-- and files into staging, then copies files into place (with backup and rollback).
+-- Local identity/config in /nexus/system is
 -- created only when missing and never overwritten. Nothing is deleted.
 local DEFAULT_BASE = "https://raw.githubusercontent.com/artinuwq/nexus-mesh"
+local DEFAULT_REPOSITORY = "artinuwq/nexus-mesh"
 local DEFAULT_BRANCH = "main"
 local MANIFEST = "manifests/install.json"
 local WORK = "/.nexus-install"
 local STAGE, BACKUP = WORK .. "/stage", WORK .. "/backup"
-local SHA_PATH = "nexus/updater/sha256.lua"
 local CONFIG_ALLOWED = { ["nexus/system/device.json"] = true, ["nexus/system/update.json"] = true }
 
 local args = { ... }
 
 local function parseArgs(argv)
-  local o = { base = DEFAULT_BASE .. "/" .. DEFAULT_BRANCH }
+  local o = { base = DEFAULT_BASE, branch = DEFAULT_BRANCH }
   local i = 1
   while i <= #argv do
     local a = argv[i]
@@ -46,9 +46,10 @@ local function parseArgs(argv)
       if not value or value == "" then return nil, "Option --" .. name .. " needs a value." end
       if name == "branch" then
         if not value:match("^[%w%._%-/]+$") then return nil, "Invalid branch name." end
-        o.base = DEFAULT_BASE .. "/" .. value
+        o.branch, o.branchExplicit = value, true
       else
-        o.base = value
+        o.base = value:gsub("/+$", "")
+        o.baseExplicit = true
       end
     elseif name == "tests" then o.tests = true
     elseif name == "yes" then o.yes = true
@@ -57,6 +58,9 @@ local function parseArgs(argv)
     i = i + 1
   end
   o.base = o.base:gsub("/+$", "")
+  if o.base:sub(-#o.branch) == o.branch and o.base:sub(-#o.branch - 1, -#o.branch - 1) == "/" then
+    o.base = o.base:sub(1, #o.base - #o.branch - 1):gsub("/+$", "")
+  end
   if not o.base:match("^https://") then return nil, "Base URL must start with https://" end
   return o
 end
@@ -121,8 +125,15 @@ local function validPath(path, group, profileName)
   return false
 end
 
-local function validHash(h)
-  return type(h) == "string" and #h == 64 and h:match("^[0-9a-fA-F]+$") ~= nil
+local function commitFor(repository, branch)
+  local body, err = httpGet("https://api.github.com/repos/" .. repository .. "/commits/" .. branch)
+  if not body then error("Cannot resolve GitHub commit: " .. err, 0) end
+  local data = textutils.unserializeJSON(body)
+  local sha = type(data) == "table" and data.sha or nil
+  if type(sha) ~= "string" or #sha ~= 40 or not sha:match("^[0-9a-fA-F]+$") then
+    error("GitHub API returned an invalid commit response.", 0)
+  end
+  return sha:lower()
 end
 
 local function cleanup()
@@ -141,9 +152,14 @@ local function run(opts)
   cleanup()
 
   print("Nexus installer")
-  print("Source: " .. opts.base)
+  local repository = DEFAULT_REPOSITORY
+  local rawRepo = opts.base:match("^https://raw%.githubusercontent%.com/([%w%-_.]+/[%w%-_.]+)$")
+  if rawRepo then repository = rawRepo end
+  local commit = commitFor(repository, opts.branch)
+  local source = opts.base .. "/" .. commit
+  print("Source: " .. source .. " (" .. opts.branch .. " @ " .. commit:sub(1, 7) .. ")")
   print("Fetching install manifest...")
-  local raw, err = httpGet(opts.base .. "/" .. MANIFEST)
+  local raw, err = httpGet(source .. "/" .. MANIFEST)
   if not raw then error("Cannot download " .. MANIFEST .. ": " .. err, 0) end
   local manifest = textutils.unserializeJSON(raw)
   if type(manifest) ~= "table" or manifest.manifest_format ~= 1 or type(manifest.files) ~= "table" then
@@ -208,8 +224,8 @@ local function run(opts)
     if type(tbl) ~= "table" then error("Manifest group '" .. group .. "' is invalid.", 0) end
     for path, hash in pairs(tbl) do
       if not validPath(path, group, profileName) then error("Manifest has a forbidden path: " .. tostring(path), 0) end
-      if not validHash(hash) then error("Manifest has an invalid SHA-256 for " .. path, 0) end
-      plan[#plan + 1] = { path = path, hash = hash:lower(), group = group,
+      if type(hash) ~= "string" and hash ~= true then error("Manifest has an invalid file entry for " .. path, 0) end
+      plan[#plan + 1] = { path = path, group = group,
         target = (group == "tests") and ("nexus/" .. path) or path }
     end
   end
@@ -224,9 +240,6 @@ local function run(opts)
   if opts.tests then addGroup("tests", manifest.tests) end
   table.sort(plan, function(a, b) return a.path < b.path end)
   if #plan == 0 then error("The manifest lists no files.", 0) end
-  local shaHash
-  for _, item in ipairs(plan) do if item.path == SHA_PATH then shaHash = item.hash end end
-  if not shaHash then error("The manifest does not contain " .. SHA_PATH .. ".", 0) end
 
   -- Config files are created only when missing.
   local items, kept = {}, 0
@@ -255,25 +268,12 @@ local function run(opts)
     end
   end
 
-  -- SHA-256 comes from the repository itself; its own digest must match the manifest.
-  print("Preparing SHA-256...")
-  local shaSource, shaErr = httpGet(opts.base .. "/" .. SHA_PATH)
-  if not shaSource then error("Cannot download " .. SHA_PATH .. ": " .. shaErr, 0) end
-  local shaChunk, loadErr = load(shaSource, "=sha256", "t", _G)
-  if not shaChunk then error("sha256.lua is invalid: " .. tostring(loadErr), 0) end
-  local sha = shaChunk()
-  if type(sha) ~= "table" or type(sha.digest) ~= "function" then error("sha256.lua has an unexpected format.", 0) end
-  if sha.digest(shaSource) ~= shaHash then error("sha256.lua does not match the manifest (corrupted download?).", 0) end
-
-  -- Download and verify everything into staging. Nothing is installed yet.
+  -- Download all files pinned to the resolved commit. Nothing is installed yet.
   local total = 0
   for index, item in ipairs(items) do
     print(("[%d/%d] %s"):format(index, #items, item.path))
-    local body, getErr = httpGet(opts.base .. "/" .. item.path)
+    local body, getErr = httpGet(source .. "/" .. item.path)
     if not body then error("Download failed for " .. item.path .. ": " .. getErr, 0) end
-    if sha.digest(body) ~= item.hash then
-      error("Hash mismatch for " .. item.path .. ". The manifest and files are out of sync (or GitHub cache is stale); retry in a few minutes.", 0)
-    end
     writeFile(STAGE .. "/" .. item.path, body)
     item.size = #body
     total = total + #body
@@ -299,13 +299,16 @@ local function run(opts)
     if hadOld then copyFile(item.target, BACKUP .. "/" .. item.target) end
     journal[#journal + 1] = { path = item.target, had = hadOld }
   end
+  local oldInstalled = readFile("nexus/system/installed.json")
+  if oldInstalled then writeFile(BACKUP .. "/nexus/system/installed.json", oldInstalled) end
   local ok, installErr = pcall(function()
     for _, item in ipairs(items) do copyFile(STAGE .. "/" .. item.path, item.target) end
     for _, item in ipairs(items) do
-      if sha.digest(readFile(item.target) or "") ~= item.hash then
-        error("Post-install verification failed: " .. item.target, 0)
-      end
+      if readFile(item.target) ~= readFile(STAGE .. "/" .. item.path) then error("Post-install verification failed: " .. item.target, 0) end
     end
+    writeFile("nexus/system/installed.json", textutils.serializeJSON({
+      repository = repository, branch = opts.branch, installed_commit = commit, channel = manifest.channel or "stable"
+    }))
   end)
   if not ok then
     print("Install failed, restoring previous files...")
@@ -314,10 +317,12 @@ local function run(opts)
       if fs.exists(e.path) then fs.delete(e.path) end
       if e.had then copyFile(BACKUP .. "/" .. e.path, e.path) end
     end
+    if oldInstalled then writeFile("nexus/system/installed.json", oldInstalled)
+    elseif fs.exists("nexus/system/installed.json") then fs.delete("nexus/system/installed.json") end
     error(tostring(installErr) .. " (previous state restored)", 0)
   end
 
-  -- Point the updater at the repository we installed from.
+  -- Point the updater at the repository and branch we installed from.
   local createdUpdateJson = false
   for _, item in ipairs(items) do
     if item.path == "nexus/system/update.json" then createdUpdateJson = true end
@@ -326,8 +331,10 @@ local function run(opts)
   local cfg = cfgRaw and textutils.unserializeJSON(cfgRaw)
   if type(cfg) == "table" then
     local baseUrl = tostring(cfg.base_url or "")
-    if (createdUpdateJson and baseUrl ~= opts.base) or baseUrl:find("OWNER/REPOSITORY", 1, true) then
+    if createdUpdateJson or baseUrl:find("OWNER/REPOSITORY", 1, true) or opts.branchExplicit or opts.baseExplicit then
       cfg.base_url = opts.base
+      cfg.repository = repository
+      cfg.branch = opts.branch
       cfg.manifest_path = cfg.manifest_path or "manifests/stable.json"
       local wrote = pcall(writeFile, "nexus/system/update.json", textutils.serializeJSON(cfg))
       if wrote then print("Updater source set to " .. opts.base) end
@@ -355,7 +362,7 @@ local function run(opts)
 
   cleanup()
   print("")
-  print(("Installed %d files (%d bytes)."):format(#items, total))
+  print(("Installed %d files (%d bytes) at %s."):format(#items, total, commit))
   if profile then print("Profile '" .. profile .. "': /profiles/" .. profile .. "/main.lua runs at boot.") end
   if startupBackup then print("Your previous startup.lua was saved as /startup.lua.bak") end
   print("Next:")

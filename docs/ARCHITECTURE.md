@@ -9,7 +9,7 @@ Implemented in this starter:
 - authenticated HMAC-SHA256 message envelopes using a locally provisioned shared key;
 - peer discovery and Device ID to Rednet computer ID mapping;
 - asynchronous request/response correlation, timeout callbacks and replay filtering;
-- a manual file-level updater driven by a JSON manifest and SHA-256 file hashes;
+- a manual updater driven by a JSON file-list manifest and pinned Git commit SHAs;
 - floppy-disk provisioning: network initialization, shared-key generation, device enrollment through the Network Service, a Main Server device registry and the `nexus` CLI (`docs/PROVISIONING.md`).
 
 Not implemented yet:
@@ -30,6 +30,6 @@ Not implemented yet:
 6. The initial shared-key design proves network membership, not unique device identity.
 7. Device-local identity and configuration are never overwritten by a shared manifest.
 8. Updater and bootstrap recovery code are protected from ordinary manifest updates.
-9. File hashes identify exact content; manifest format numbers exist only for schema compatibility.
+9. A full Git commit SHA identifies one consistent source snapshot for manifests and payloads.
 10. The Main Server enrolls and tracks devices only; it is not a relay for device-to-device traffic.
 11. Provisioning uses the existing Network Service and HMAC envelopes; it adds actions, not a second network stack.

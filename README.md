@@ -5,7 +5,7 @@ A starter scaffold for the Nexus architecture. It currently contains:
 - a minimal startup entry point and Core placeholder;
 - a Rednet Network Service with one receive loop, authenticated discovery and asynchronous request/response;
 - a pure-Lua SHA-256 implementation using `bit32`;
-- a manual HTTPS file updater with file-level hash comparison, staging, backup, post-install verification, and interrupted-install recovery;
+- a manual HTTPS updater pinned to Git commit SHAs, with staging, backup, post-install verification, and interrupted-install recovery;
 - floppy-disk provisioning: network initialization, device enrollment and device management (`nexus` command, see `docs/PROVISIONING.md`);
 - example device/update configuration and a manifest template.
 
@@ -26,7 +26,7 @@ On a CC:Tweaked computer with HTTP enabled:
 wget run https://raw.githubusercontent.com/artinuwq/nexus-mesh/main/bootstrap/install.lua
 ```
 
-The installer asks which **profile** this computer gets (or pass `--profile=NAME`). It installs the shared files on every computer, plus the code of the chosen profile only. It downloads `manifests/install.json`, fetches every needed file into a staging folder, verifies each SHA-256, and only then copies the files into place (with backup and automatic rollback). Nothing is installed if any download or hash check fails. Existing `/nexus/system/device.json` and `update.json` are never overwritten (created only if missing; only the `profile` field is changed when you choose one), `network.key` and other local state are never touched, and nothing is deleted. A different `startup.lua` is saved as `/startup.lua.bak`. Re-running is safe: without `--profile` it keeps the current profile.
+The installer resolves the selected branch through the GitHub API and downloads the manifest and files from that exact commit. It stages files before installation and uses backups and rollback. Existing device identity, keys, and local configuration are preserved; config templates are created only when missing. The installed commit is recorded in `/nexus/system/installed.json` after successful installation. Re-running without `--profile` keeps the current profile.
 
 Options go after the URL: `--profile=NAME`, `--branch=NAME`, `--base=URL` (forks/mirrors), `--tests` (also install the self-tests into `/nexus/tests`), `--yes` (no questions; fresh install defaults to `generic`).
 
@@ -49,7 +49,7 @@ Before publishing a change, regenerate both manifests and push them together wit
 python tools/build_manifest.py
 ```
 
-`.gitattributes` forces LF line endings so the hashes match what GitHub serves; the script also hashes text files with CRLF normalised, so it is safe to run on Windows. Offline tests: `python tests/offline/run_with_lupa.py install_test.lua`.
+`.gitattributes` forces LF line endings. The manifest lists files; commit SHA pins the complete source snapshot. Offline tests: `python tests/offline/run_with_lupa.py install_test.lua`.
 
 ## First installation
 
@@ -67,7 +67,7 @@ Run the updater manually:
 
 `lua /nexus/updater/update.lua`
 
-It downloads only files whose SHA-256 differs from the local file. It does not delete files that disappear from the manifest yet; this is intentionally conservative for the first iteration.
+It compares the installed commit with the selected branch commit. A changed commit triggers a profile-aware staged update from that pinned commit. Removed files are not deleted.
 
 ## Publishing updates
 
@@ -76,18 +76,17 @@ The manifest format is:
 ```json
 {
   "manifest_format": 1,
-  "manifest_id": "optional-content-id",
   "channel": "stable",
   "files": {
-    "nexus/core/main.lua": "64-character-lowercase-sha256",
-    "nexus/network/network.lua": "64-character-lowercase-sha256"
+    "nexus/core/main.lua": true,
+    "nexus/network/network.lua": true
   }
 }
 ```
 
 Paths are relative to the computer root. Do not include `startup.lua`, `nexus/updater/**`, or `nexus/system/**`: the updater intentionally protects its own recovery path and local identity/configuration.
 
-The manifest is a content inventory, not a semantic version. The updater compares file hashes and downloads only changed files.
+The manifest is a file inventory, not a semantic version. Git commit SHA identifies the complete release snapshot. Legacy SHA-256 values are accepted as file entries, but per-file hashes are not checked.
 
 ### Generate a manifest locally
 
@@ -95,7 +94,7 @@ A small Python helper is included:
 
 `python tools/build_manifest.py` (add `--include ...` to change the folders of the updater manifest)
 
-It computes SHA-256 for files under the requested directories. Run it from the repository root before committing. It excludes updater internals and local system data.
+It lists files under the requested directories. Run it from the repository root before committing. It excludes updater internals and local system data.
 
 ## Provisioning with a floppy disk
 

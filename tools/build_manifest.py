@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""Build deterministic SHA-256 manifests for Nexus CC:Tweaked releases.
+"""Build deterministic file-list manifests for Nexus CC:Tweaked releases.
 
 Writes two files:
   manifests/stable.json   - what the updater (nexus/updater/update.lua) may replace
   manifests/install.json  - what bootstrap/install.lua installs: shared files + per-profile files
 
-Text files are hashed with CRLF normalised to LF, because the repository (and
-raw.githubusercontent.com) serve LF. This keeps hashes correct when you run the
-script from a Windows working copy that was checked out with CRLF.
+Manifest entries are membership markers. Runtime updates pin the whole file set
+to one Git commit SHA rather than hashing each file independently.
 """
-import argparse, hashlib, json
+import argparse, json
 from pathlib import Path
 
 EXCLUDED_PARTS = {".git", "__pycache__", "staging", "backup"}
@@ -26,11 +25,8 @@ INSTALL_CONFIG = ["nexus/system/device.json", "nexus/system/update.json"]  # cre
 INSTALL_TESTS_DIR = "tests"                          # optional (--tests); top level only
 
 
-def file_hash(path: Path) -> str:
-    data = path.read_bytes()
-    if path.suffix.lower() in TEXT_SUFFIXES:
-        data = data.replace(b"\r\n", b"\n")
-    return hashlib.sha256(data).hexdigest()
+def file_entry(path: Path) -> bool:
+    return True
 
 
 def walk(root: Path, folder: str):
@@ -48,7 +44,7 @@ def build_stable(root: Path, include):
         for f in walk(root, folder):
             if f.name in EXCLUDED_FILES:
                 continue
-            files[f.relative_to(root).as_posix()] = file_hash(f)
+            files[f.relative_to(root).as_posix()] = file_entry(f)
     return dict(sorted(files.items()))
 
 
@@ -57,17 +53,17 @@ def build_install(root: Path):
     for name in INSTALL_ROOT_FILES:
         p = root / name
         if p.is_file():
-            files[name] = file_hash(p)
+            files[name] = file_entry(p)
     for folder in INSTALL_DIRS:
         for f in walk(root, folder):
             rel = f.relative_to(root).as_posix()
             if any(rel == s or rel.startswith(s + "/") for s in INSTALL_SKIP_DIRS):
                 continue
-            files[rel] = file_hash(f)
+            files[rel] = file_entry(f)
     for rel in INSTALL_CONFIG:
         p = root / rel
         if p.is_file():
-            config[rel] = file_hash(p)
+            config[rel] = file_entry(p)
     pdir = root / PROFILES_DIR
     if pdir.is_dir():
         for d in sorted(pdir.iterdir()):
@@ -80,12 +76,12 @@ def build_install(root: Path):
                     desc = str(json.loads(meta.read_text(encoding="utf-8")).get("description", ""))
                 except ValueError:
                     pass
-            pfiles = {f.relative_to(root).as_posix(): file_hash(f) for f in walk(root, f"{PROFILES_DIR}/{d.name}")}
+            pfiles = {f.relative_to(root).as_posix(): file_entry(f) for f in walk(root, f"{PROFILES_DIR}/{d.name}")}
             profiles[d.name] = {"description": desc, "files": dict(sorted(pfiles.items()))}
     tdir = root / INSTALL_TESTS_DIR
     if tdir.is_dir():
         for f in sorted(tdir.glob("*.lua")):
-            tests[f.relative_to(root).as_posix()] = file_hash(f)
+            tests[f.relative_to(root).as_posix()] = file_entry(f)
     return dict(sorted(files.items())), dict(sorted(config.items())), dict(sorted(tests.items())), profiles
 
 
@@ -107,7 +103,7 @@ def main():
 
     files = build_stable(root, a.include)
     write_json(root / a.output, {"manifest_format": 1, "channel": a.channel, "files": files})
-    print(f"Wrote {len(files)} file hashes to {root / a.output}")
+    print(f"Wrote {len(files)} file entries to {root / a.output}")
 
     if not a.no_install:
         f, c, t, pr = build_install(root)

@@ -5,6 +5,7 @@ common.log("reactor-control started on " .. common.device().name)
 local monitor = common.findPeripheral("monitor")
 local reactor = common.findPeripheral("fissionReactorLogicAdapter")
 local matrix  = common.findPeripheral("inductionPort")
+local relay   = common.findPeripheral("redstone_relay")
 
 if not monitor or not reactor then
   common.log("ERROR: Monitor or Fission Reactor Logic Adapter not found!")
@@ -13,6 +14,12 @@ end
 
 if not matrix then
   common.log("WARNING: Induction Port (inductionPort) not found, energy auto-control disabled.")
+end
+
+if not relay then
+  common.log("WARNING: Redstone Relay (redstone_relay) not found, SCRAM alarm signal disabled.")
+else
+  relay.setOutput("front", false) -- Ensure alarm is off at script startup
 end
 
 -- Safety limits (SCRAM) and energy thresholds
@@ -29,6 +36,7 @@ local LIMITS = {
 
 local scramReason = nil
 local energyStandby = false
+local alarmLatch = false -- Latch for Redstone Relay SCRAM alarm
 
 monitor.setTextScale(0.5)
 
@@ -75,7 +83,7 @@ while true do
     energyPct = matrix.getEnergyFilledPercentage()
   end
 
-  -- 2. Emergency safety checks (SCRAM has top priority)
+    -- 2. Emergency safety checks (SCRAM has top priority)
   local tripReason = nil
   if temp > LIMITS.maxTemp then
     tripReason = string.format("OVERHEAT (%d K)", math.floor(temp))
@@ -91,15 +99,18 @@ while true do
 
   if tripReason then
     if active then
+      -- Reactor was running and just tripped -> trigger SCRAM and latch relay ON
       pcall(reactor.scram)
       active = false
-    end
-    if scramReason ~= tripReason then
       scramReason = tripReason
       energyStandby = false
+      alarmLatch = true
       common.log("SCRAM! Emergency shutdown: " .. tripReason)
+    else
+      -- Keep updating the current fault reason while offline
+      scramReason = tripReason
     end
-  elseif scramReason and temp < 400 and coolant > 0.8 and waste < 0.5 and damage == 0 then
+  elseif not active and temp < 400 and coolant > 0.8 and waste < 0.5 and damage == 0 then
     scramReason = nil
   end
 
@@ -120,7 +131,18 @@ while true do
     end
   end
 
-  -- 4. Render UI
+  -- 4. Redstone Relay SCRAM alarm control
+  -- Turns ON when SCRAM occurs; turns OFF only when reactor is active again
+  if active and alarmLatch then
+    alarmLatch = false
+    common.log("ALARM CLEARED: Reactor is active again.")
+  end
+
+  if relay then
+    relay.setOutput("front", alarmLatch)
+  end
+
+  -- 5. Render UI
   local w, h = monitor.getSize()
   monitor.setBackgroundColor(colors.black)
   monitor.clear()
@@ -147,6 +169,9 @@ while true do
   elseif energyStandby then
     monitor.setTextColor(colors.yellow)
     monitor.write("STANDBY (MATRIX FULL)")
+  elseif alarmLatch then
+    monitor.setTextColor(colors.red)
+    monitor.write("OFFLINE (SCRAM LATCHED)")
   else
     monitor.setTextColor(colors.orange)
     monitor.write("OFFLINE (MANUAL)")
