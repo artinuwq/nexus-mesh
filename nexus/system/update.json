@@ -1,0 +1,4 @@
+{
+  "base_url": "https://raw.githubusercontent.com/OWNER/REPOSITORY/BRANCH",
+  "manifest_path": "manifests/stable.json"
+}

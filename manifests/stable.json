@@ -1,0 +1,8 @@
+{
+  "manifest_format": 1,
+  "channel": "stable",
+  "files": {
+    "nexus/core/main.lua": "REPLACE_WITH_SHA256",
+    "nexus/network/network.lua": "REPLACE_WITH_SHA256"
+  }
+}
