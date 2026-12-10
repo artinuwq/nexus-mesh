@@ -10,7 +10,13 @@ end
 
 local corePath = "/nexus/core/main.lua"
 if fs.exists(corePath) then
-  shell.run("lua", corePath)
+  -- Run Core directly: startup files execute in Lua already, so this does not
+  -- depend on the shell's `lua` command being present or on command lookup.
+  local ok, err = pcall(dofile, corePath)
+  if not ok then
+    print("Nexus failed to start:")
+    print(tostring(err))
+  end
 else
   print("Nexus Core is not installed.")
   print("Run the installation instructions in README.md.")

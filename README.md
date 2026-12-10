@@ -231,7 +231,7 @@ This provides message integrity and authentication that a sender possesses the s
 - Removed-file cleanup is not implemented. No remote manifest can currently delete a local file.
 - The updater does not update itself, `startup.lua`, or `/nexus/system/**`.
 - A backup is retained during installation and rollback is attempted after detected failures or interrupted installations. CC:Tweaked does not provide a general atomic filesystem transaction; power-loss behavior must be tested on the target modpack.
-- `startup.lua` starts the Core placeholder. It does not automatically start a profile or the network service yet. It also adds `/nexus/bin` to the shell path for the `nexus` command.
+- `startup.lua` runs Nexus Core at boot; Core launches the profile selected in `/nexus/system/device.json`. It also adds `/nexus/bin` to the shell path for the `nexus` command.
 - Provisioning has no per-device credentials: anyone with the floppy can enroll, and revoking a device does not stop it from signing packets with the shared key (see `docs/PROVISIONING.md`).
 - Provisioning has been verified statically and in an offline simulator only, not yet in Minecraft.
 
