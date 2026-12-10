@@ -25,12 +25,16 @@ if not fs.exists(entry) then
   return
 end
 
-local ok
-if shell and shell.run then
-  ok = shell.run(entry)
-else
-  local fn, err = loadfile(entry)
-  if not fn then print(err); return end
-  ok = pcall(fn)
+-- Core already runs inside Lua. Load the profile directly instead of routing
+-- through shell.run, which can fail to resolve absolute program paths on some
+-- ComputerCraft shell setups.
+local fn, loadErr = loadfile(entry)
+if not fn then
+  print("Cannot load profile program: " .. tostring(loadErr))
+  return
 end
-if not ok then print("Profile program stopped with an error: " .. entry) end
+local ok, runErr = pcall(fn)
+if not ok then
+  print("Profile program stopped with an error: " .. entry)
+  print(tostring(runErr))
+end
