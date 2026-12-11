@@ -13,6 +13,8 @@
     "nexus/provisioning/server.lua": true,
     "nexus/security/hmac.lua": true,
     "nexus/security/random.lua": true,
+    "profiles/draconic-control/main.lua": true,
+    "profiles/draconic-control/profile.json": true,
     "profiles/generic/main.lua": true,
     "profiles/generic/profile.json": true,
     "profiles/reactor-control/main.lua": true,
